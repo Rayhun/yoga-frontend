@@ -9,6 +9,7 @@ import FormikDropzone from '@/components/common/form/formik/FormikDropzone';
 import FormikMultiSelect from '@/components/common/form/formik/FormikMultiSelect';
 import DateTimePicker from '@/components/common/form/formik/FormikDateTimePicker';
 import Button from '@/components/common/Button';
+import CertificationRichTextField from '@/components/certification/builder/CertificationRichTextField';
 import { ContentCatalogTagsField } from '@/components/lms/general/fields';
 import { CONSULTATION_TYPES, TIME_ZONES } from '@/utils/constants';
 
@@ -96,7 +97,7 @@ export const AboutFold = ({ disabled }) => (
     <FormikField name="title" label="Title" placeholder="e.g. Menopause Wellness Coach Certification" required disabled={disabled} />
     <FormikField name="subtitle" label="Subtitle" placeholder="Optional short tagline" disabled={disabled} />
     <div className="md:col-span-2">
-      <FormikField
+      <CertificationRichTextField
         name="short_description"
         label="Short Description"
         placeholder="One or two sentences learners will see on the program card"
@@ -105,7 +106,7 @@ export const AboutFold = ({ disabled }) => (
       />
     </div>
     <div className="md:col-span-2">
-      <FormikField
+      <CertificationRichTextField
         name="full_description"
         label="Full Description"
         placeholder="The complete program description shown on the program's detail page"
