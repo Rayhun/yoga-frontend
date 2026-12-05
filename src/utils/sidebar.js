@@ -582,18 +582,11 @@ const STAFF = [
   },
 ];
 
-// Approved creators (QTE / Institution) get a focused menu: only these items, in the order the
-// role's own menu defines them. Help & Support and Logout are footer actions rendered by the
-// sidebar component, not menu items. Anything not listed here (including items added later) stays
-// hidden for them. "Payments" is the Expert payment-setup page (QTEs are Experts); Institution menus
-// have no such item, so it only applies to QTEs.
-const APPROVED_CREATOR_MENU_LABELS = new Set([
-  'Dashboard',
-  'Certification Programs',
-  'Grading Queue',
-  'My Circle',
-  'Payments',
-]);
+// Approved creators (QTE / Institution) see only Dashboard. Help & Support and Logout are footer
+// actions rendered by the sidebar component, not menu items. Anything not listed here (including
+// items added later) stays hidden for them — no Programs, Guided Experiences, Coaches, Relief,
+// Certification Programs, Grading Queue, My Circle or Payments (Sep 29 2026 feedback point 1).
+const APPROVED_CREATOR_MENU_LABELS = new Set(['Dashboard']);
 
 const restrictToApprovedCreatorMenu = menuItems =>
   menuItems.filter(item => APPROVED_CREATOR_MENU_LABELS.has(item.label));

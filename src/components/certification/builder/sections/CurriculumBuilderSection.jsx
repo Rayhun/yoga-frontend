@@ -1,9 +1,12 @@
 'use client';
 import React, { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { FiAlertCircle, FiRefreshCw } from 'react-icons/fi';
+import { FiAlertCircle, FiDownload, FiRefreshCw, FiUpload } from 'react-icons/fi';
 import { MdAdd } from 'react-icons/md';
+import { toast } from 'react-toastify';
 import Button from '@/components/common/Button';
+import FileSelectorForm from '@/components/common/form/FileSelectorForm';
 import useConfirm from '@/hooks/useConfirm';
+import useModal from '@/hooks/useModal';
 import SectionCard from '@/components/certification/builder/SectionCard';
 import useReportSaveStatus from '@/components/certification/builder/useReportSaveStatus';
 import CurriculumOutline from '@/components/certification/builder/curriculum/CurriculumOutline';
@@ -14,6 +17,11 @@ import NewItemForm from '@/components/certification/builder/curriculum/NewItemFo
 import { PANE_STATUS, isUnsafeStatus } from '@/components/certification/builder/curriculum/paneState';
 import { locateByKey, moduleKeyOf, resolveSelectedKey } from '@/components/certification/builder/curriculum/selection';
 import useCurriculum from '@/components/certification/builder/curriculum/useCurriculum';
+import {
+  countCurriculum,
+  parseCurriculumCsv,
+  serializeCurriculumCsv,
+} from '@/components/certification/builder/curriculum/curriculumCsv';
 
 const USER_CANCELLED = 'User cancelled';
 const HOME = { kind: 'home' };
@@ -64,8 +72,10 @@ const CurriculumBuilderSection = forwardRef(function CurriculumBuilderSection(
   ref
 ) {
   const confirm = useConfirm();
+  const { render: renderModal } = useModal();
   const curriculum = useCurriculum({ programId, initialModules, onChanged });
   const { modules, seed, notice, failure, blockedNotices, isBusy } = curriculum;
+  const [importErrors, setImportErrors] = useState([]);
 
   // The item named by the URL (`?lesson=` / `?module=`) opens first; an unknown or stale one is ignored and
   // the first module opens, as before.
@@ -169,6 +179,59 @@ const CurriculumBuilderSection = forwardRef(function CurriculumBuilderSection(
     if (result.ok) {
       setSelection({ kind: 'item', key: result.key, fallbackKey: `module-${moduleId}` });
       onItemChange?.(result.key);
+    }
+  };
+
+  // ---- CSV import / export (Sep 29 feedback: "Need csv export / import") -----------------------
+
+  // Downloads the current curriculum as a spreadsheet-friendly CSV (one row per module, lesson and
+  // quiz question). Pure client-side; the file the user gets is exactly what Import accepts back.
+  const handleExportCsv = () => {
+    const blob = new Blob([serializeCurriculumCsv(modules)], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'curriculum.csv';
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  // Pick a CSV, validate it (every problem is listed before anything is created), confirm the
+  // counts, then append it to the curriculum. Cancel at any step creates nothing.
+  const handleImportCsv = async () => {
+    setImportErrors([]);
+    let file = null;
+    await renderModal({
+      heading: 'Import curriculum (CSV)',
+      content: (
+        <FileSelectorForm
+          accept={{ 'text/csv': ['.csv'] }}
+          validationError="Only CSV files are accepted"
+          validate={value => value && value.type.includes('csv')}
+          onSubmit={value => {
+            file = value;
+          }}
+        />
+      ),
+    });
+    if (!file) return;
+    const parsed = parseCurriculumCsv(await file.text());
+    if (parsed.errors.length) {
+      setImportErrors(parsed.errors);
+      return;
+    }
+    const counts = countCurriculum(parsed.modules);
+    try {
+      await confirm({
+        heading: 'Import curriculum?',
+        message: `This adds ${counts.modules} module(s), ${counts.lessons} lesson(s) and ${counts.questions} question(s) to your curriculum. Existing content is not changed.`,
+      });
+    } catch {
+      return;
+    }
+    const result = await curriculum.importModules(parsed.modules);
+    if (result.ok) {
+      toast.success(`Imported ${counts.modules} module(s), ${counts.lessons} lesson(s), ${counts.questions} question(s).`);
     }
   };
 
@@ -283,6 +346,43 @@ const CurriculumBuilderSection = forwardRef(function CurriculumBuilderSection(
           {notice.message}
         </Banner>
       ) : null}
+      {importErrors.length ? (
+        <Banner tone="error" onDismiss={() => setImportErrors([])}>
+          <span className="block">
+            Nothing was imported — fix these rows and try again:
+            <span className="mt-1 block list-inside list-disc">
+              {importErrors.map(error => (
+                <span key={error} className="block">
+                  {error}
+                </span>
+              ))}
+            </span>
+          </span>
+        </Banner>
+      ) : null}
+
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          Icon={FiDownload}
+          disabled={disabled || isBusy || !modules.length}
+          onClick={handleExportCsv}
+        >
+          Export CSV
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          Icon={FiUpload}
+          disabled={disabled || isBusy}
+          onClick={handleImportCsv}
+        >
+          Import CSV
+        </Button>
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <aside className="lg:order-2">
