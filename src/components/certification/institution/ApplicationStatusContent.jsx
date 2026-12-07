@@ -116,8 +116,8 @@ const ApplicationStatusContent = () => {
             <div>
               <h3 className="font-semibold text-amber-700 text-lg">Application Under Review</h3>
               <p className="text-sm text-gray-700 mt-1">
-                We've received your application and it's being reviewed by our team.
-                You'll be notified via email when a decision is made.
+                We&apos;ve received your application and it&apos;s being reviewed by our team.
+                You&apos;ll be notified via email when a decision is made.
               </p>
             </div>
           </div>

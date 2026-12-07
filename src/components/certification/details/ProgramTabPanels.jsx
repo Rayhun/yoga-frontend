@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { FiLock } from 'react-icons/fi';
 import { getLessonHref } from '@/components/certification/session/lessonTypes';
 import { metaLabel } from '@/components/certification/learner/catalogModel';
+import { plainTextToHtml } from '@/components/certification/builder/richText';
 import { credentialBlocks, curriculumModel, overviewModel } from './detailTabs';
 
 const SECTION_TITLE = 'text-lg font-bold text-gray-900 dark:text-white mb-3';
@@ -13,7 +14,12 @@ export const OverviewPanel = ({ program }) => {
   }
   return (
     <div className="flex flex-col gap-6">
-      {description && <p className="whitespace-pre-line dark:text-white">{description}</p>}
+      {/* The builder stores description as Quill HTML (legacy plain text passes through
+          plainTextToHtml, one paragraph per line). The backend sanitizes both directions
+          (ProgramBasicsSerializer on write, the learner serializers on read). */}
+      {description && (
+        <div className="dark:text-white" dangerouslySetInnerHTML={{ __html: plainTextToHtml(description) }} />
+      )}
       {facts.length > 0 && (
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {facts.map(fact => (
@@ -74,7 +80,12 @@ export const CurriculumPanel = ({ program, isEnrolled, programId }) => {
                 ) : module.title}
               </h3>
             </div>
-            {module.description && <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{module.description}</p>}
+            {module.description && (
+              <div
+                className="mt-1 text-sm text-gray-600 dark:text-gray-300"
+                dangerouslySetInnerHTML={{ __html: plainTextToHtml(module.description) }}
+              />
+            )}
             {module.lessons.length > 0 && (
               <ul className="mt-2 divide-y divide-gray-100 dark:divide-strokedark">
                 {module.lessons.map(lesson => (

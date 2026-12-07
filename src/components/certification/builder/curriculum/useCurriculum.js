@@ -15,7 +15,12 @@ import {
   updateLesson,
   updateModule,
 } from '@/services/private/certification/program';
-import { toLessonFormValues, toModuleFormValues, toModulesFormValues } from '@/components/certification/builder/sections/curriculumFields';
+import {
+  toLessonFieldsPayload,
+  toLessonFormValues,
+  toModuleFormValues,
+  toModulesFormValues,
+} from '@/components/certification/builder/sections/curriculumFields';
 
 const CONFLICT_STATUS = 409;
 const NOT_FOUND_STATUS = 404;
@@ -262,6 +267,71 @@ const useCurriculum = ({ programId, initialModules, onChanged }) => {
     [programId, setModules, changed, reloadIfMissing]
   );
 
+  // ---- CSV import -------------------------------------------------------------------------------
+
+  // Creates every module / lesson / question a parsed curriculumCsv file describes, one object at
+  // a time through the same granular endpoints the UI uses, then reloads from the server (the
+  // single source of truth). Existing curriculum is untouched — an import only appends. Runs as
+  // ONE queued job, so no other structural action can interleave; a failure mid-way reloads what
+  // really saved and says the import stopped (rows before the failure stay).
+  const importModules = useCallback(
+    rows =>
+      enqueue(async () => {
+        try {
+          let lessons = 0;
+          let questions = 0;
+          for (const csvModule of rows) {
+            const { module } = bodyOf(await createModule({ id: programId, payload: { title: csvModule.title } }));
+            if (csvModule.description) {
+              await updateModule({
+                id: programId,
+                moduleId: module.id,
+                payload: { title: csvModule.title, description: csvModule.description, unlock_rule: 'sequential' },
+              });
+            }
+            for (const csvLesson of csvModule.lessons || []) {
+              const { lesson } = bodyOf(
+                await createLesson({
+                  id: programId,
+                  moduleId: module.id,
+                  payload: { title: csvLesson.title, lesson_type: csvLesson.lesson_type },
+                })
+              );
+              lessons += 1;
+              const hasContent =
+                csvLesson.content_url || csvLesson.text_content || String(csvLesson.duration_minutes || '').trim();
+              let savedLesson = lesson;
+              if (hasContent) {
+                savedLesson = bodyOf(
+                  await updateLesson({
+                    id: programId,
+                    lessonId: lesson.id,
+                    payload: toLessonFieldsPayload({
+                      ...toLessonFormValues(lesson),
+                      content_url: csvLesson.content_url || '',
+                      text_content: csvLesson.text_content || '',
+                      duration_minutes: csvLesson.duration_minutes || '',
+                      duration_legacy: '',
+                    }),
+                  })
+                ).lesson;
+              }
+              if (csvLesson.lesson_type === 'quiz' && (csvLesson.questions || []).length) {
+                await saveLessonQuiz({ id: programId, lessonId: savedLesson.id, questions: csvLesson.questions });
+                questions += csvLesson.questions.length;
+              }
+            }
+          }
+          await reload();
+          return { ok: true, modules: rows.length, lessons, questions };
+        } catch (error) {
+          await recoverByReloading(modulesRef.current, `CSV import stopped: ${describeSaveError(error)}`);
+          return { ok: false };
+        }
+      }),
+    [enqueue, programId, reload, recoverByReloading]
+  );
+
   // ---- delete ---------------------------------------------------------------------------------
 
   // A refused delete (learners have progress): show the server's own message, and reload so the
@@ -443,6 +513,7 @@ const useCurriculum = ({ programId, initialModules, onChanged }) => {
     reload,
     addModule,
     addLesson,
+    importModules,
     saveModuleFields,
     saveLessonFields,
     saveQuiz,
