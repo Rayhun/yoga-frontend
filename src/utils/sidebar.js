@@ -582,14 +582,23 @@ const STAFF = [
   },
 ];
 
-// Approved creators (QTE / Institution) see only Dashboard. Help & Support and Logout are footer
-// actions rendered by the sidebar component, not menu items. Anything not listed here (including
-// items added later) stays hidden for them — no Programs, Guided Experiences, Coaches, Relief,
-// Certification Programs, Grading Queue, My Circle or Payments (Sep 29 2026 feedback point 1).
-const APPROVED_CREATOR_MENU_LABELS = new Set(['Dashboard']);
+// Approved QTEs get a focused menu: only these items, in the order the role's own menu defines
+// them. Help & Support and Logout are footer actions rendered by the sidebar component, not menu
+// items. Anything not listed here (including items added later) stays hidden for them. "Payments"
+// is the Expert payment-setup page (QTEs are Experts).
+const APPROVED_QTE_MENU_LABELS = new Set([
+  'Dashboard',
+  'Certification Programs',
+  'Grading Queue',
+  'My Circle',
+  'Payments',
+]);
 
-const restrictToApprovedCreatorMenu = menuItems =>
-  menuItems.filter(item => APPROVED_CREATOR_MENU_LABELS.has(item.label));
+// Approved institutions keep the focused Dashboard-only menu.
+const APPROVED_INSTITUTION_MENU_LABELS = new Set(['Dashboard']);
+
+const restrictMenuToLabels = (menuItems, allowedLabels) =>
+  menuItems.filter(item => allowedLabels.has(item.label));
 
 const getTeacherSidebarMenuItems = (
   is_profile_complete,
@@ -710,7 +719,7 @@ const getTeacherSidebarMenuItems = (
 
   // Payments is where PayPal/Stripe onboarding happens, so for QTEs it can't wait on the very flag
   // (`stripe_onboarded`) that the page sets — only an incomplete profile disables it.
-  return restrictToApprovedCreatorMenu(menuItems).map(item =>
+  return restrictMenuToLabels(menuItems, APPROVED_QTE_MENU_LABELS).map(item =>
     item.label === 'Payments' ? { ...item, disabled: !is_profile_complete } : item
   );
 };
@@ -816,7 +825,9 @@ const INSTITUTION_MY_CIRCLE = {
 // Until the institution's application is approved, "My Application" is the only way back to that
 // page, so the full INSTITUTION menu stays as it is; approval narrows it to the creator menu.
 const getInstitutionSidebarMenuItems = isApprovedInstitution =>
-  isApprovedInstitution ? restrictToApprovedCreatorMenu([...INSTITUTION, INSTITUTION_MY_CIRCLE]) : INSTITUTION;
+  isApprovedInstitution
+    ? restrictMenuToLabels([...INSTITUTION, INSTITUTION_MY_CIRCLE], APPROVED_INSTITUTION_MENU_LABELS)
+    : INSTITUTION;
 
 const SIDEBAR = {
   ADMIN,

@@ -62,6 +62,8 @@ const ExpertProfileForm = ({ selected, isAdminContext = false }) => {
   // up via ?type=qte — admins already review/approve QTE applications through the
   // separate KAN-118 queue, not through this wizard.
   const isQteApplicant = !isAdminContext && selected?.creator_type === 'qte';
+  // Verification fields (including certifications) are frozen by the backend once approved.
+  const isApprovedProfile = selected?.application_status === 'approved';
   const totalSteps = isQteApplicant ? 4 : 3;
   const isQteStepBlocked =
     isQteApplicant && QTE_IN_FLIGHT_STATUSES.includes(selected?.application_status);
@@ -229,10 +231,12 @@ const ExpertProfileForm = ({ selected, isAdminContext = false }) => {
         .of(Yup.number().required('Required!'))
         .min(1, 'At least 1 coaching area is required')
         .max(10, 'Maximum 10 coaching areas are allowed'),
-      certifications: Yup.array()
-        .of(Yup.number().required('Required!'))
-        .min(1, 'At least 1 certification is required')
-        .max(5, 'Maximum 5 certifications are allowed'),
+      certifications: isApprovedProfile
+        ? Yup.array().of(Yup.number())
+        : Yup.array()
+            .of(Yup.number().required('Required!'))
+            .min(1, 'At least 1 certification is required')
+            .max(5, 'Maximum 5 certifications are allowed'),
       languages: Yup.array()
         .transform(value =>
           Array.isArray(value) ? value.map(v => Number(v)).filter(n => !Number.isNaN(n)) : value
@@ -296,7 +300,7 @@ const ExpertProfileForm = ({ selected, isAdminContext = false }) => {
       resume_file: Yup.mixed().required('Resume is required'),
       agreement_accepted: Yup.bool().isTrue('Please accept the creator agreement to proceed'),
     }),
-    []
+    [isApprovedProfile]
   );
 
   const stepFieldKeys = useMemo(
@@ -407,7 +411,9 @@ const ExpertProfileForm = ({ selected, isAdminContext = false }) => {
           categories: normalizedPayload.categories,
           tags: normalizedPayload.tags,
           coaching_areas: normalizedPayload.coaching_areas,
-          certifications: normalizedPayload.certifications,
+          // Approved profiles cannot change certifications — omit the field so the backend
+          // never sees a verification value echoed back from the form.
+          ...(isApprovedProfile ? {} : { certifications: normalizedPayload.certifications }),
           languages: normalizedPayload.languages,
           available: normalizedPayload.available,
         },
@@ -632,7 +638,26 @@ const ExpertProfileForm = ({ selected, isAdminContext = false }) => {
 
                   <div className="border-t border-gray-200 dark:border-gray-700"></div>
                   <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2">
-                    <CertificationsField name="certifications" required />
+                    {isApprovedProfile ? (
+                      <div className="space-y-1">
+                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
+                          Certifications
+                        </label>
+                        <div className="min-h-[42px] rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 px-3 py-2 text-sm text-gray-700 dark:text-gray-300">
+                          {selected?.certifications?.length
+                            ? selected.certifications
+                                .map(item => item?.title || item?.label)
+                                .filter(Boolean)
+                                .join(', ')
+                            : 'No certifications on file'}
+                        </div>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">
+                          Certifications are locked once your application is approved.
+                        </p>
+                      </div>
+                    ) : (
+                      <CertificationsField name="certifications" required />
+                    )}
                     <ExpertCatalogTagsField
                       name="languages"
                       field={EXPERT_PROFILE_CATALOG_FIELDS.languages.field}

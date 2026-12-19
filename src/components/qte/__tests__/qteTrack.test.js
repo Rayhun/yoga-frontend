@@ -356,9 +356,13 @@ test('a rejected submit keeps the draft — nothing typed is lost', async () => 
 
 const labels = items => items.map(item => item.label);
 
-test('approved QTE sees only Dashboard (Help & Support / Logout are the footer)', () => {
-  const items = SIDEBAR.getTeacherSidebarMenuItems(true, true, true, true, false);
-  assert.deepEqual(labels(items), ['Dashboard']);
+test('approved QTE keeps Dashboard, Certification Programs, Grading Queue, My Circle, Payments (Help & Support / Logout are the footer)', () => {
+  const items = SIDEBAR.getTeacherSidebarMenuItems(true, false, false, true, false);
+  assert.deepEqual(labels(items), ['Dashboard', 'Certification Programs', 'Grading Queue', 'My Circle', 'Payments']);
+});
+
+test('approved institution keeps the Dashboard-only menu', () => {
+  assert.deepEqual(labels(SIDEBAR.getInstitutionSidebarMenuItems(true)), ['Dashboard']);
 });
 
 test('QTE users who are not approved get a QTE menu with no Expert items', () => {

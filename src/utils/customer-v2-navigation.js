@@ -33,6 +33,8 @@ const NAV_PATH_TO_HREF = {
   '/home': '/portal',
   '/circles': '/portal/inbox',
   '/programs': '/portal/customer/lms/program',
+  '/programs/my': '/portal/customer/lms/program?active_tab=my-programs',
+  '/programs/library': '/portal/customer/lms/program?active_tab=library',
   '/guided-experiences': '/portal/customer/lms/group_coaching',
   '/certifications': '/portal/customer/certification',
   '/coaches': '/portal/customer/lms/expert',

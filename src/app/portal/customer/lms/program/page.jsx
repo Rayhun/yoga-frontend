@@ -1,4 +1,6 @@
+import { Suspense } from 'react';
 import Programs from '@/components/lms/program/customer/Programs';
+import Spinner from '@/components/common/loader/Spinner';
 
 export const metadata = {
   title: 'LMS Programs',
@@ -7,7 +9,9 @@ export const metadata = {
 const Page = () => {
   return (
     <div>
-      <Programs />
+      <Suspense fallback={<div className="flex justify-center py-16"><Spinner /></div>}>
+        <Programs />
+      </Suspense>
     </div>
   );
 };

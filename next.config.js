@@ -1,5 +1,21 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // The customer sidebar API uses these paths as route identifiers; the web app keeps the
+  // learner programs UI on a single tabbed page, so land the old/short links on the right tab.
+  async redirects() {
+    return [
+      {
+        source: '/programs/my',
+        destination: '/portal/customer/lms/program?active_tab=my-programs',
+        permanent: false,
+      },
+      {
+        source: '/programs/library',
+        destination: '/portal/customer/lms/program?active_tab=library',
+        permanent: false,
+      },
+    ];
+  },
   images: {
     remotePatterns: [
       {
